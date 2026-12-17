@@ -1,14 +1,17 @@
+import {onAuthStateChanged, User} from 'firebase/auth';
 import {
   ArrowRight,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AdminDashboard} from './components/AdminDashboard';
+import {AdminLoginPanel} from './components/AdminLoginPanel';
 import {CartCheckoutDrawer} from './components/CartCheckoutDrawer';
 import {Footer} from './components/Footer';
 import {Header} from './components/Header';
 import {HeroSection} from './components/HeroSection';
+import {LegalPolicyModal, LegalTab} from './components/LegalPolicyModal';
 import {OrderTrackerModal} from './components/OrderTrackerModal';
 import {ProductCard} from './components/ProductCard';
 import {ProductModal} from './components/ProductModal';
@@ -21,7 +24,25 @@ import {
   PRICE_RANGES,
   SUBCATEGORY_OPTIONS,
 } from './data/products';
+import {auth, BOOTSTRAPPED_ADMIN_EMAIL, signOut} from './firebase';
 import {
+  checkIsUserAdmin,
+  createOrderAtomic,
+  deleteProductFromFirestore,
+  fetchAdminAccessDirectory,
+  fetchAdminOrders,
+  fetchPublicCatalog,
+  fetchPublicStoreSettings,
+  grantAdminAccess,
+  revokeAdminAccess,
+  saveProductToFirestore,
+  saveStoreSettingsToFirestore,
+  seedInitialCatalogAndSettings,
+  syncUserProfile,
+  updateOrderStatusAtomic,
+} from './services/firestoreStore';
+import {
+  AdminMemberRecord,
   CartItem,
   CategoryId,
   OrderRecord,
@@ -30,6 +51,7 @@ import {
   Product,
   StoreSettings,
   SubCategoryId,
+  UserProfileRecord,
 } from './types/store';
 import {toBnDigits} from './utils/format';
 
@@ -98,7 +120,102 @@ export default function App() {
     'cart',
   );
   const [isTrackerOpen, setIsTrackerOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Firebase Auth & Admin RBAC state
+  const [authReady, setAuthReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [checkingAdmin, setCheckingAdmin] = useState(false);
+  const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
+  const [adminMembers, setAdminMembers] = useState<AdminMemberRecord[]>([]);
+  const [registeredUsers, setRegisteredUsers] = useState<UserProfileRecord[]>(
+    [],
+  );
+
+  const isPrimaryOwner =
+    Boolean(currentUser?.emailVerified) &&
+    currentUser?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+
+  const evaluateAdminSession = useCallback(async (user: User | null) => {
+    if (!user) {
+      setIsAuthorizedAdmin(false);
+      setAdminMembers([]);
+      setRegisteredUsers([]);
+      setCheckingAdmin(false);
+      return;
+    }
+
+    setCheckingAdmin(true);
+    try {
+      await syncUserProfile(user).catch(() => undefined);
+      const allowed = await checkIsUserAdmin(user);
+      setIsAuthorizedAdmin(allowed);
+
+      if (allowed) {
+        const remoteOrders = await fetchAdminOrders().catch(() => []);
+        if (remoteOrders.length > 0) {
+          setOrders((prev) => {
+            const seen = new Set(remoteOrders.map((o) => o.orderId));
+            return [
+              ...remoteOrders,
+              ...prev.filter((localO) => !seen.has(localO.orderId)),
+            ];
+          });
+        }
+
+        if (
+          user.emailVerified &&
+          user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
+        ) {
+          const dir = await fetchAdminAccessDirectory().catch(() => ({
+            admins: [],
+            registeredUsers: [],
+          }));
+          setAdminMembers(dir.admins);
+          setRegisteredUsers(dir.registeredUsers);
+        }
+      }
+    } catch {
+      setIsAuthorizedAdmin(false);
+    } finally {
+      setCheckingAdmin(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthReady(true);
+      void evaluateAdminSession(user);
+    });
+    return unsubscribe;
+  }, [evaluateAdminSession]);
+
+  // Load public storefront catalog & settings from Firestore on boot
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [remoteProducts, remoteSettings] = await Promise.all([
+          fetchPublicCatalog().catch(() => null),
+          fetchPublicStoreSettings().catch(() => null),
+        ]);
+        if (!active) return;
+        if (remoteProducts && remoteProducts.length > 0) {
+          setProducts(remoteProducts);
+        }
+        if (remoteSettings) {
+          setSettings(remoteSettings);
+        }
+      } catch {
+        // fallback gracefully to initial/local catalog
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -338,6 +455,9 @@ export default function App() {
       }),
     );
     setCart([]);
+    void createOrderAtomic(order).catch(() => {
+      // local order receipt remains saved in state/localStorage
+    });
   };
 
   const handleResetFilters = () => {
@@ -348,34 +468,48 @@ export default function App() {
     setSearchQuery('');
   };
 
-  // Admin handlers
+  // Admin handlers (gated by authorized Firebase Admin session)
   const handleAddProduct = (newProduct: Product) => {
     setProducts((prev) => [newProduct, ...prev]);
-    setToastMessage(`"${newProduct.name}" ক্যাটালগে যোগ হয়েছে`);
+    void saveProductToFirestore(newProduct)
+      .then(() => setToastMessage(`"${newProduct.name}" ক্যাটালগে যোগ হয়েছে`))
+      .catch(() => setToastMessage('পণ্য সংরক্ষণে সমস্যা হয়েছে।'));
   };
 
   const handleUpdateProduct = (updatedProduct: Product) => {
     setProducts((prev) =>
       prev.map((p) => (p.id === updatedProduct.id ? updatedProduct : p)),
     );
-    setToastMessage(`"${updatedProduct.name}" আপডেট করা হয়েছে`);
+    void saveProductToFirestore(updatedProduct)
+      .then(() => setToastMessage(`"${updatedProduct.name}" আপডেট করা হয়েছে`))
+      .catch(() => setToastMessage('পণ্য আপডেটে সমস্যা হয়েছে।'));
   };
 
   const handleDeleteProduct = (productId: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== productId));
-    setToastMessage('পণ্যটি তালিকা থেকে মুছে ফেলা হয়েছে');
+    void deleteProductFromFirestore(productId)
+      .then(() => setToastMessage('পণ্যটি তালিকা থেকে মুছে ফেলা হয়েছে'))
+      .catch(() => setToastMessage('পণ্য মুছতে সমস্যা হয়েছে।'));
   };
 
   const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
     setOrders((prev) =>
       prev.map((o) => (o.orderId === orderId ? {...o, status} : o)),
     );
-    setToastMessage(`অর্ডার #${orderId} এর অবস্থা "${status}" করা হয়েছে`);
+    void updateOrderStatusAtomic(orderId, status)
+      .then(() =>
+        setToastMessage(`অর্ডার #${orderId} এর অবস্থা "${status}" করা হয়েছে`),
+      )
+      .catch(() => setToastMessage('অর্ডার স্ট্যাটাস আপডেটে সমস্যা হয়েছে।'));
   };
 
   const handleUpdateSettings = (nextSettings: StoreSettings) => {
     setSettings(nextSettings);
-    setToastMessage('দোকানের যোগাযোগ ও ঠিকানা সেটিংস সংরক্ষিত হয়েছে');
+    void saveStoreSettingsToFirestore(nextSettings)
+      .then(() =>
+        setToastMessage('দোকানের যোগাযোগ ও ঠিকানা সেটিংস সংরক্ষিত হয়েছে'),
+      )
+      .catch(() => setToastMessage('সেটিংস সংরক্ষণে সমস্যা হয়েছে।'));
   };
 
   const handleResetDemoData = () => {
@@ -383,16 +517,74 @@ export default function App() {
     setOrders(INITIAL_ORDERS);
     setSettings(DEFAULT_STORE_SETTINGS);
     setCart([]);
-    setToastMessage('সব তথ্য ডিফল্ট অবস্থায় রিসেট করা হয়েছে');
+    void seedInitialCatalogAndSettings(INITIAL_PRODUCTS, DEFAULT_STORE_SETTINGS)
+      .then(() =>
+        setToastMessage('সব পণ্য ও সেটিংস ডেটাবেসে সিঙ্ক ও রিসেট করা হয়েছে'),
+      )
+      .catch(() => setToastMessage('ডেটা সিঙ্ক করতে সমস্যা হয়েছে।'));
+  };
+
+  const handleGrantAdminAccess = async (targetUser: UserProfileRecord) => {
+    if (!currentUser?.email) return;
+    try {
+      await grantAdminAccess(targetUser, currentUser.email);
+      const dir = await fetchAdminAccessDirectory();
+      setAdminMembers(dir.admins);
+      setRegisteredUsers(dir.registeredUsers);
+      setToastMessage(`${targetUser.email} কে অ্যাডমিন অ্যাক্সেস দেওয়া হয়েছে`);
+    } catch {
+      setToastMessage('অ্যাডমিন অ্যাক্সেস দিতে সমস্যা হয়েছে।');
+    }
+  };
+
+  const handleRevokeAdminAccess = async (uid: string) => {
+    try {
+      await revokeAdminAccess(uid);
+      const dir = await fetchAdminAccessDirectory();
+      setAdminMembers(dir.admins);
+      setRegisteredUsers(dir.registeredUsers);
+      setToastMessage('অ্যাডমিন অ্যাক্সেস অপসারণ করা হয়েছে');
+    } catch {
+      setToastMessage('অ্যাডমিন অ্যাক্সেস অপসারণে সমস্যা হয়েছে।');
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    await signOut(auth);
+    setIsAuthorizedAdmin(false);
+    setToastMessage('অ্যাডমিন প্যানেল থেকে লগআউট সম্পন্ন হয়েছে');
   };
 
   if (viewMode === 'admin') {
+    if (!authReady || checkingAdmin || !currentUser || !isAuthorizedAdmin) {
+      return (
+        <AdminLoginPanel
+          settings={settings}
+          authReady={authReady}
+          currentUser={currentUser}
+          checkingAdmin={checkingAdmin}
+          isAuthorizedAdmin={isAuthorizedAdmin}
+          onAuthRefresh={async () => {
+            await evaluateAdminSession(auth.currentUser);
+          }}
+          onCloseAdmin={() => setViewMode('storefront')}
+        />
+      );
+    }
+
     return (
       <>
         <AdminDashboard
           products={products}
           orders={orders}
           settings={settings}
+          adminEmail={currentUser.email ?? BOOTSTRAPPED_ADMIN_EMAIL}
+          isPrimaryOwner={isPrimaryOwner}
+          adminMembers={adminMembers}
+          registeredUsers={registeredUsers}
+          onGrantAdminAccess={handleGrantAdminAccess}
+          onRevokeAdminAccess={handleRevokeAdminAccess}
+          onLogout={handleAdminLogout}
           onUpdateSettings={handleUpdateSettings}
           onAddProduct={handleAddProduct}
           onUpdateProduct={handleUpdateProduct}
@@ -769,6 +961,7 @@ export default function App() {
         onSelectCategory={handleCategoryChange}
         onOpenTracker={() => setIsTrackerOpen(true)}
         onOpenAdmin={() => setViewMode('admin')}
+        onOpenLegal={(tab) => setLegalModalTab(tab)}
       />
 
       {/* Multi-View Product Detail Modal */}
@@ -797,6 +990,15 @@ export default function App() {
         isOpen={isTrackerOpen}
         onClose={() => setIsTrackerOpen(false)}
         orders={orders}
+      />
+
+      {/* Terms & Conditions / Privacy Policy Modal */}
+      <LegalPolicyModal
+        isOpen={legalModalTab !== null}
+        activeTab={legalModalTab ?? 'terms'}
+        settings={settings}
+        onTabChange={(tab) => setLegalModalTab(tab)}
+        onClose={() => setLegalModalTab(null)}
       />
 
       {/* Non-intrusive Cart Feedback Toast */}

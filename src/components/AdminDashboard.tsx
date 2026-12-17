@@ -1,32 +1,46 @@
 import {
   ArrowLeft,
   Edit3,
+  LogOut,
   Package,
   Plus,
   RotateCcw,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Trash2,
+  UserCheck,
+  UserMinus,
   X,
 } from 'lucide-react';
 import {FormEvent, useState} from 'react';
 import {MATERIAL_FILTERS} from '../data/products';
 import {
+  AdminMemberRecord,
   CategoryId,
   OrderRecord,
   OrderStatus,
   Product,
   StoreSettings,
   SubCategoryId,
+  UserProfileRecord,
   VisualType,
 } from '../types/store';
 import {formatBdt, toBnDigits} from '../utils/format';
+import {BangladeshFlagLogo} from './BangladeshFlagLogo';
 
 interface AdminDashboardProps {
   products: Product[];
   orders: OrderRecord[];
   settings: StoreSettings;
+  adminEmail: string;
+  isPrimaryOwner: boolean;
+  adminMembers: AdminMemberRecord[];
+  registeredUsers: UserProfileRecord[];
+  onGrantAdminAccess: (user: UserProfileRecord) => Promise<void>;
+  onRevokeAdminAccess: (uid: string) => Promise<void>;
+  onLogout: () => Promise<void>;
   onUpdateSettings: (settings: StoreSettings) => void;
   onAddProduct: (product: Product) => void;
   onUpdateProduct: (product: Product) => void;
@@ -125,6 +139,13 @@ export function AdminDashboard({
   products,
   orders,
   settings,
+  adminEmail,
+  isPrimaryOwner,
+  adminMembers,
+  registeredUsers,
+  onGrantAdminAccess,
+  onRevokeAdminAccess,
+  onLogout,
   onUpdateSettings,
   onAddProduct,
   onUpdateProduct,
@@ -133,9 +154,9 @@ export function AdminDashboard({
   onResetDemoData,
   onCloseAdmin,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'settings'>(
-    'products',
-  );
+  const [activeTab, setActiveTab] = useState<
+    'products' | 'orders' | 'settings' | 'admins'
+  >('products');
   const [productSearch, setProductSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<
     'সব' | OrderStatus
@@ -320,6 +341,7 @@ export function AdminDashboard({
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
+            <BangladeshFlagLogo className="h-6 w-10" />
             <span className="font-display text-base sm:text-lg font-bold text-slate-900 whitespace-nowrap">
               {settings.storeNameBn}
             </span>
@@ -332,13 +354,27 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-mono text-xs font-medium text-emerald-900">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+              <span>{adminEmail}</span>
+            </span>
+
             <button
               type="button"
               onClick={onResetDemoData}
               className="hidden sm:inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>ডিফল্ট ডেটা রিসেট</span>
+              <span>ডিফল্ট ডেটা সিঙ্ক / রিসেট</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void onLogout()}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>লগআউট</span>
             </button>
 
             <button
@@ -425,6 +461,20 @@ export function AdminDashboard({
               <Settings className="h-4 w-4" aria-hidden="true" />
               <span>দোকানের সেটিংস</span>
             </button>
+            {isPrimaryOwner && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admins')}
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                  activeTab === 'admins'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:text-slate-950'
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>অ্যাডমিন অ্যাক্সেস</span>
+              </button>
+            )}
           </div>
 
           {activeTab === 'products' && (
@@ -750,6 +800,125 @@ export function AdminDashboard({
                 সেটিংস সংরক্ষণ করুন
               </button>
             </form>
+          </div>
+        )}
+
+        {/* Tab 4: Admin Access Management (Primary Owner Only) */}
+        {activeTab === 'admins' && isPrimaryOwner && (
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-6">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                অনুমোদিত অ্যাডমিন তালিকা
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                মূল অ্যাডমিন ({adminEmail}) সর্বদা সম্পূর্ণ অ্যাক্সেস পাবেন।
+                অতিরিক্ত টিম অ্যাডমিনদের তালিকা নিচে দেখানো হয়েছে।
+              </p>
+
+              <div className="mt-4 space-y-2.5">
+                <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">
+                      মূল প্রোপ্রাইটর / ওনার
+                    </p>
+                    <p className="font-mono text-xs text-emerald-800">
+                      {adminEmail}
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    স্থায়ী অ্যাডমিন
+                  </span>
+                </div>
+
+                {adminMembers.length === 0 ? (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                    এখনো কোনো অতিরিক্ত অ্যাডমিন যোগ করা হয়নি।
+                  </p>
+                ) : (
+                  adminMembers.map((member) => (
+                    <div
+                      key={member.uid}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          {member.displayName}
+                        </p>
+                        <p className="truncate font-mono text-xs text-slate-500">
+                          {member.email}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void onRevokeAdminAccess(member.uid)}
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-red-200 px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <UserMinus className="h-3.5 w-3.5" />
+                        <span>অপসারণ</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-6">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                নিবন্ধিত ইমেইল অ্যাকাউন্টসমূহ
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                কেউ ইমেইল দিয়ে নতুন অ্যাকাউন্ট তৈরি ও ভেরিফাই করলে এখান থেকে
+                তাকে অ্যাডমিন অ্যাক্সেস দিতে পারবেন।
+              </p>
+
+              <div className="mt-4 space-y-2.5">
+                {registeredUsers.filter(
+                  (u) =>
+                    u.email.toLowerCase() !== adminEmail.toLowerCase() &&
+                    !adminMembers.some((a) => a.uid === u.uid),
+                ).length === 0 ? (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                    অনুমোদনের জন্য অপেক্ষমাণ কোনো নিবন্ধিত অ্যাকাউন্ট নেই।
+                  </p>
+                ) : (
+                  registeredUsers
+                    .filter(
+                      (u) =>
+                        u.email.toLowerCase() !== adminEmail.toLowerCase() &&
+                        !adminMembers.some((a) => a.uid === u.uid),
+                    )
+                    .map((u) => (
+                      <div
+                        key={u.uid}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-slate-900">
+                            {u.displayName}
+                          </p>
+                          <p className="truncate font-mono text-xs text-slate-500">
+                            {u.email}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            {u.emailVerified
+                              ? 'ইমেইল ভেরিফাইড'
+                              : 'ভেরিফিকেশন বাকি'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!u.emailVerified}
+                          onClick={() => void onGrantAdminAccess(u)}
+                          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-emerald-500 px-3 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          <span>অ্যাডমিন দিন</span>
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
           </div>
         )}
       </main>

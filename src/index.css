@@ -17,6 +17,126 @@
   }
 }
 
+@keyframes nkg-header-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nkg-brand-sweep {
+  0%,
+  55% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 0.55;
+  }
+  85%,
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes nkg-flag-wave {
+  0%,
+  100% {
+    transform: perspective(160px) rotateY(-5deg) skewY(-0.8deg) scale(1);
+  }
+  50% {
+    transform: perspective(160px) rotateY(5deg) skewY(0.8deg) scale(1.02);
+  }
+}
+
+@keyframes nkg-sun-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes nkg-track-ribbon {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes nkg-cart-ping {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.25;
+  }
+}
+
+.nkg-header-enter {
+  animation: nkg-header-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nkg-brand-badge {
+  position: relative;
+  overflow: hidden;
+}
+
+.nkg-brand-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.72),
+    transparent
+  );
+  pointer-events: none;
+  animation: nkg-brand-sweep 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.nkg-flag-wave {
+  transform-origin: left center;
+  animation: nkg-flag-wave 3.6s ease-in-out infinite;
+}
+
+.nkg-flag-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nkg-sun-pulse 3.6s ease-in-out infinite;
+}
+
+.nkg-track-ribbon {
+  background: linear-gradient(
+    90deg,
+    #006a4e 0%,
+    #94e92b 25%,
+    #f97316 50%,
+    #10b981 75%,
+    #006a4e 100%
+  );
+  background-size: 200% 100%;
+  animation: nkg-track-ribbon 5s linear infinite;
+}
+
+.nkg-cart-dot {
+  animation: nkg-cart-ping 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -115,3 +115,17 @@ export interface StoreSettings {
   phoneDisplay: string;
   whatsappDigits: string;
 }
+
+export interface UserProfileRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  emailVerified: boolean;
+}
+
+export interface AdminMemberRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  addedByEmail: string;
+}

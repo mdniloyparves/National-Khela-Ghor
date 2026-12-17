@@ -1,0 +1,452 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Sports equipment catalog item for National Khela Ghor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique product identifier."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Store stock keeping unit code."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Product display title in Bengali."
+        },
+        "localContext": {
+          "type": "string",
+          "maxLength": 220,
+          "description": "Short local context tagline."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["badminton", "cricket", "football"],
+          "description": "Primary sports category."
+        },
+        "subCategory": {
+          "type": "string",
+          "enum": [
+            "rackets",
+            "shuttlecocks",
+            "nets-grips",
+            "cricket-bats",
+            "cricket-balls",
+            "cricket-accessories",
+            "footballs",
+            "football-accessories",
+            "combos"
+          ],
+          "description": "Product sub-category key."
+        },
+        "subCategoryLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Bengali sub-category label."
+        },
+        "brandStyle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Brand or series name."
+        },
+        "material": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Primary build material."
+        },
+        "level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Recommended play level."
+        },
+        "priceBdt": {
+          "type": "number",
+          "description": "Selling price in BDT."
+        },
+        "compareAtBdt": {
+          "type": "number",
+          "description": "Optional previous price in BDT."
+        },
+        "inStock": {
+          "type": "boolean",
+          "description": "Stock availability flag."
+        },
+        "stockCount": {
+          "type": "integer",
+          "description": "Available stock quantity."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Featured product flag."
+        },
+        "isBestSeller": {
+          "type": "boolean",
+          "description": "Best seller badge flag."
+        },
+        "isCombo": {
+          "type": "boolean",
+          "description": "Combo package flag."
+        },
+        "shortSpec": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240,
+          "description": "One-line specification summary."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1500,
+          "description": "Detailed Bengali product description."
+        },
+        "variants": {
+          "type": "array",
+          "description": "Up to 10 selectable product variants."
+        },
+        "specs": {
+          "type": "array",
+          "description": "Up to 12 key-value product specifications."
+        },
+        "visual": {
+          "type": "object",
+          "description": "Product image or studio SVG descriptor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was saved."
+        }
+      },
+      "required": [
+        "id",
+        "sku",
+        "name",
+        "localContext",
+        "category",
+        "subCategory",
+        "subCategoryLabel",
+        "brandStyle",
+        "material",
+        "level",
+        "priceBdt",
+        "inStock",
+        "stockCount",
+        "shortSpec",
+        "description",
+        "variants",
+        "specs",
+        "visual"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront branding and contact configuration.",
+      "type": "object",
+      "properties": {
+        "storeNameBn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "storeNameEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "proprietorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240
+        },
+        "phoneDisplay": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "whatsappDigits": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeNameBn",
+        "storeNameEn",
+        "proprietorName",
+        "address",
+        "phoneDisplay",
+        "whatsappDigits"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order document containing delivery PII restricted to admins.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 20
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 350
+        },
+        "deliveryZone": {
+          "type": "string",
+          "enum": ["dhaka", "outside", "pickup"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "bkash", "nagad"]
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "items": {
+          "type": "array",
+          "description": "Line items ordered (max 30)."
+        },
+        "subtotalBdt": {
+          "type": "number"
+        },
+        "deliveryFeeBdt": {
+          "type": "number"
+        },
+        "totalBdt": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["পেন্ডিং", "কনফার্মড", "শিপড", "ডেলিভার্ড"]
+        }
+      },
+      "required": [
+        "orderId",
+        "createdAt",
+        "serverCreatedAt",
+        "customerName",
+        "phone",
+        "district",
+        "address",
+        "deliveryZone",
+        "paymentMethod",
+        "items",
+        "subtotalBdt",
+        "deliveryFeeBdt",
+        "totalBdt",
+        "status"
+      ]
+    },
+    "OrderTrackingSummary": {
+      "title": "OrderTrackingSummary",
+      "description": "PII-free order tracking record accessible only by exact orderId.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "bkash", "nagad"]
+        },
+        "totalBdt": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["পেন্ডিং", "কনফার্মড", "শিপড", "ডেলিভার্ড"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "district",
+        "itemCount",
+        "paymentMethod",
+        "totalBdt",
+        "status",
+        "createdAt",
+        "serverCreatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered account profile used for admin login verification without self-assigned roles.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "emailVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin member record managed exclusively by the bootstrapped owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "addedByEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "addedByEmail",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog items managed by authorized admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public store contact details and branding document (/settings/store)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders with PII; readable and updatable only by admins."
+    },
+    "/order_tracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTrackingSummary" },
+      "description": "PII-free order tracking records read individually by exact order ID."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered account profiles for email/Google sign-in."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Allowlisted store admins controlled by the bootstrapped owner."
+    }
+  }
+}

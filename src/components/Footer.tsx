@@ -1,11 +1,14 @@
 import {MapPin, MessageCircle, Phone} from 'lucide-react';
 import {CategoryId, StoreSettings} from '../types/store';
+import {BangladeshFlagLogo} from './BangladeshFlagLogo';
+import {LegalTab} from './LegalPolicyModal';
 
 interface FooterProps {
   settings: StoreSettings;
   onSelectCategory: (category: CategoryId, combosOnly?: boolean) => void;
   onOpenTracker: () => void;
   onOpenAdmin: () => void;
+  onOpenLegal: (tab: LegalTab) => void;
 }
 
 export function Footer({
@@ -13,6 +16,7 @@ export function Footer({
   onSelectCategory,
   onOpenTracker,
   onOpenAdmin,
+  onOpenLegal,
 }: FooterProps) {
   const jumpToCategory = (cat: CategoryId, combosOnly = false) => {
     onSelectCategory(cat, combosOnly);
@@ -32,10 +36,13 @@ export function Footer({
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           {/* Store Info & Direct Contact */}
           <div className="md:col-span-5">
-            <p className="font-display text-xl font-bold text-white">
-              {settings.storeNameBn} ({settings.storeNameEn})
-            </p>
-            <p className="mt-2 text-sm font-medium text-emerald-400">
+            <div className="flex items-center gap-3">
+              <BangladeshFlagLogo className="h-7 w-11 border-slate-700" />
+              <p className="font-display text-xl font-bold text-white">
+                {settings.storeNameBn} ({settings.storeNameEn})
+              </p>
+            </div>
+            <p className="mt-2.5 text-sm font-medium text-emerald-400">
               প্রোপ্রাইটর: {settings.proprietorName}
             </p>
             <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-slate-300">
@@ -162,12 +169,30 @@ export function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center">
           <p>
             © ২০২৬ {settings.storeNameBn} ({settings.storeNameEn}) — সর্বস্বত্ব
             সংরক্ষিত। {settings.address}
           </p>
-          <p>ক্যাশ অন ডেলিভারি · বিকাশ · নগদ</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => onOpenLegal('terms')}
+              className="text-slate-300 underline-offset-4 hover:text-white hover:underline transition-colors"
+            >
+              শর্তাবলী (Terms &amp; Conditions)
+            </button>
+            <span aria-hidden="true" className="text-slate-600">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenLegal('privacy')}
+              className="text-slate-300 underline-offset-4 hover:text-white hover:underline transition-colors"
+            >
+              গোপনীয়তা নীতি (Privacy Policy)
+            </button>
+          </div>
         </div>
       </div>
     </footer>
